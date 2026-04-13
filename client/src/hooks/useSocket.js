@@ -6,7 +6,7 @@ const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL || `http://${window.lo
 
 export const useSocket = () => {
   const [socket, setSocket] = useState(null);
-  const [data, setData] = useState({ menu: [], tables: [], orders: [], tableCalls: [], paidReceipts: [], config: { soundEnabled: true, vibrationEnabled: true } });
+  const [data, setData] = useState({ menu: [], tables: [], orders: [], tableCalls: [], paidReceipts: [], config: { soundEnabled: true, vibrationEnabled: true }, inventory: [] });
 
   useEffect(() => {
     const newSocket = io(SOCKET_SERVER_URL);
@@ -56,6 +56,13 @@ export const useSocket = () => {
       setData(prev => ({
         ...prev,
         config: newConfig
+      }));
+    });
+
+    newSocket.on('inventory_updated', (newInventory) => {
+      setData(prev => ({
+        ...prev,
+        inventory: newInventory
       }));
     });
 

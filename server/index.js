@@ -41,13 +41,87 @@ let orders = [];
 let tableCalls = [];
 // Historial de pagos
 let paidReceipts = [];
-// Configuración global (Admin)
 let globalConfig = { 
   soundEnabled: true, 
   vibrationEnabled: true,
   adminPin: '1234',
+  kitchenPin: '1111',
+  cashierPin: '2222',
   tableAssignments: {
     '1': 'w1', '2': 'w2', '3': 'w1', '4': 'w2', '5': 'w3'
+  }
+};
+
+let inventory = [
+  { id: 'inv1', name: 'Huevos', stock: 50 },
+  { id: 'inv2', name: 'Porción Lomo', stock: 30 },
+  { id: 'inv3', name: 'Zapallo', stock: 20 },
+  { id: 'inv4', name: 'Choclo', stock: 25 },
+  { id: 'inv5', name: 'Papa', stock: 60 },
+  { id: 'inv6', name: 'Porción Pollo', stock: 40 },
+  { id: 'inv7', name: 'Cebolla', stock: 80 },
+  { id: 'inv8', name: 'Salmón', stock: 15 },
+  { id: 'inv9', name: 'Reineta', stock: 20 },
+  { id: 'inv10', name: 'Machas', stock: 45 },
+  { id: 'inv11', name: 'Queso Parmesano', stock: 30 },
+  { id: 'inv12', name: 'Lechuga', stock: 15 },
+  { id: 'inv13', name: 'Tomate', stock: 25 },
+  { id: 'inv14', name: 'Papas Fritas', stock: 100 },
+  { id: 'inv15', name: 'Carne Picada', stock: 35 },
+  { id: 'inv16', name: 'Vino Blanco', stock: 12 },
+  { id: 'inv17', name: 'Aceite', stock: 10 },
+  { id: 'inv18', name: 'Sal', stock: 50 },
+  { id: 'inv19', name: 'Limón', stock: 40 },
+  { id: 'inv20', name: 'Ajo', stock: 30 },
+  { id: 'inv21', name: 'Cilantro', stock: 20 },
+  { id: 'inv22', name: 'Pan', stock: 80 },
+  { id: 'inv23', name: 'Mantequilla', stock: 20 },
+  { id: 'inv24', name: 'Café', stock: 50 },
+  { id: 'inv25', name: 'Té', stock: 50 },
+  { id: 'inv26', name: 'Azúcar', stock: 40 },
+  { id: 'inv27', name: 'Leche', stock: 20 },
+  { id: 'inv28', name: 'Bebida Lata', stock: 100 },
+  { id: 'inv29', name: 'Jugo Natural', stock: 30 },
+  { id: 'inv30', name: 'Agua Mineral', stock: 40 },
+  { id: 'inv31', name: 'Harina', stock: 15 },
+  { id: 'inv32', name: 'Arroz', stock: 25 },
+  { id: 'inv33', name: 'Fideos', stock: 20 },
+  { id: 'inv34', name: 'Salsa Tomate', stock: 30 },
+  { id: 'inv35', name: 'Crema', stock: 15 },
+  { id: 'inv36', name: 'Mayonesa', stock: 20 },
+  { id: 'inv37', name: 'Ketchup', stock: 20 },
+  { id: 'inv38', name: 'Mostaza', stock: 20 },
+  { id: 'inv39', name: 'Ají', stock: 15 },
+  { id: 'inv40', name: 'Pimienta', stock: 30 }
+];
+
+const recipes = {
+  'jl1': [{ id: 'inv1', qty: 2 }, { id: 'inv2', qty: 1 }, { id: 'inv7', qty: 1 }, { id: 'inv14', qty: 1 }], // Lomo a lo pobre: 2 Huevos, 1 Lomo, 1 cebolla, 1 papas fritas
+  'jl4': [{ id: 'inv3', qty: 1 }, { id: 'inv4', qty: 1 }, { id: 'inv5', qty: 1 }, { id: 'inv2', qty: 1 }], // Cazuela: 1 zapallo, 1 choclo, 1 papa, 1 carne (lomo para simplificar)
+  'jl2': [{ id: 'inv6', qty: 1 }], // Filete de pollo
+  'jl9': [{ id: 'inv14', qty: 2 }, { id: 'inv15', qty: 2 }, { id: 'inv7', qty: 1 }, { id: 'inv1', qty: 2 }], // Chorrillana
+  'p4': [{ id: 'inv28', qty: 1 }] // Bebida lata
+};
+
+// Función para descontar inventario
+const deductInventoryForOrder = (items) => {
+  let changed = false;
+  items.forEach(item => {
+    const recipe = recipes[item.product.id];
+    if (recipe) {
+      const multiplier = item.quantity;
+      recipe.forEach(ri => {
+        const invItem = inventory.find(i => i.id === ri.id);
+        if (invItem) {
+          invItem.stock -= (ri.qty * multiplier);
+          if (invItem.stock < 0) invItem.stock = 0;
+          changed = true;
+        }
+      });
+    }
+  });
+  if (changed) {
+    io.emit('inventory_updated', inventory);
   }
 };
 
@@ -73,7 +147,8 @@ io.on('connection', (socket) => {
     tableCalls,
     paidReceipts,
     waiters,
-    config: globalConfig
+    config: globalConfig,
+    inventory
   });
 
   // Evento: Cliente envía solicitud (propuesta de pedido)
@@ -111,6 +186,8 @@ io.on('connection', (socket) => {
       createdAt: Date.now()
     };
     
+    deductInventoryForOrder(data.items); // Descontar directamente
+
     orders.push(newOrder);
     io.emit('order_added', newOrder);
   });
@@ -123,6 +200,12 @@ io.on('connection', (socket) => {
       if(data.updatedItems) {
         orders[orderIndex].items = data.updatedItems;
       }
+      
+      // Si el pedido es nuevo y no ha sido descontado (lo asumo porque pasa a 'prep')
+      if (orders[orderIndex].status === 'review') {
+        deductInventoryForOrder(orders[orderIndex].items);
+      }
+
       orders[orderIndex].status = 'prep'; // Va a cocina
       orders[orderIndex].updatedAt = Date.now();
       
@@ -198,6 +281,11 @@ io.on('connection', (socket) => {
   socket.on('update_table_assignments', (newAssignments) => {
     globalConfig.tableAssignments = { ...globalConfig.tableAssignments, ...newAssignments };
     io.emit('config_updated', globalConfig);
+  });
+
+  socket.on('update_inventory', (newInventory) => {
+    inventory = newInventory;
+    io.emit('inventory_updated', inventory);
   });
 
   // --- NUEVOS EVENTOS ---

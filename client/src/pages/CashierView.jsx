@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { Link } from 'react-router-dom';
-import { WalletCards, Home, ChevronRight, CheckCircle2, History } from 'lucide-react';
+import { WalletCards, Home, ChevronRight, CheckCircle2, History, Package } from 'lucide-react';
+import InventoryManager from '../components/InventoryManager';
 
 export default function CashierView() {
   const { socket, orders, tables, paidReceipts = [] } = useSocket();
   const [payingTable, setPayingTable] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('tarjeta');
   const [paymentOverlay, setPaymentOverlay] = useState(null);
+  const [activeTab, setActiveTab] = useState('cobranza');
 
   React.useEffect(() => {
     if (!socket) return;
@@ -120,7 +122,7 @@ export default function CashierView() {
 
   return (
     <>
-      <header className="app-header">
+      <header className="app-header mb-4">
         <h1 className="flex items-center gap-3">
           <Link to="/" style={{ color: 'var(--text-secondary)' }}>
             <Home size={24} />
@@ -129,8 +131,23 @@ export default function CashierView() {
         </h1>
       </header>
       
+      <div className="flex gap-2 overflow-x-auto mb-4 px-4">
+        <button className={`btn ${activeTab === 'cobranza' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('cobranza')}>
+          Cobranza Diaria
+        </button>
+        <button className={`btn ${activeTab === 'inventory' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('inventory')}>
+          Inventario
+        </button>
+      </div>
+      
       <div className="container" style={{ paddingBottom: '100px' }}>
-        {activeTables.length === 0 ? (
+        {activeTab === 'inventory' && (
+          <InventoryManager />
+        )}
+
+        {activeTab === 'cobranza' && (
+          <>
+            {activeTables.length === 0 ? (
           <p className="text-secondary mt-8 text-center">No hay cuentas activas.</p>
         ) : (
           <div className="flex-col gap-4 mt-4">
@@ -208,6 +225,8 @@ export default function CashierView() {
               ))}
             </ul>
           </div>
+        )}
+        </>
         )}
       </div>
     </>

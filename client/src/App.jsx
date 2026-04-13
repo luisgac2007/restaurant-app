@@ -19,9 +19,9 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/menu/:tableId" element={<CustomerMenu />} />
         <Route path="/garzon" element={<WaiterDashboard />} />
-        <Route path="/cocina" element={<AuthRoute><KitchenKDS /></AuthRoute>} />
-        <Route path="/caja" element={<AuthRoute><CashierView /></AuthRoute>} />
-        <Route path="/admin-resto" element={<AuthRoute><AdminSecretPanel /></AuthRoute>} />
+        <Route path="/cocina" element={<AuthRoute roleName="kitchenPin"><KitchenKDS /></AuthRoute>} />
+        <Route path="/caja" element={<AuthRoute roleName="cashierPin"><CashierView /></AuthRoute>} />
+        <Route path="/admin-resto" element={<AuthRoute roleName="adminPin"><AdminSecretPanel /></AuthRoute>} />
       </Routes>
 
       {(!isCustomerRoute && !isLandingPage) && (

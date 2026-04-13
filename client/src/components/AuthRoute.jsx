@@ -3,7 +3,7 @@ import { useSocket } from '../hooks/useSocket';
 import { Lock, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-export default function AuthRoute({ children }) {
+export default function AuthRoute({ children, roleName = 'adminPin' }) {
   const { config } = useSocket();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pin, setPin] = useState('');
@@ -27,7 +27,7 @@ export default function AuthRoute({ children }) {
   };
 
   const handleSubmit = () => {
-    const validPin = config?.adminPin || '1234';
+    const validPin = config?.[roleName] || '1234';
     if (pin === validPin) {
       setIsAuthenticated(true);
     } else {
@@ -58,19 +58,19 @@ export default function AuthRoute({ children }) {
 
         {error && <p className="text-danger text-sm animate-pulse-red font-bold">PIN INCORRECTO</p>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', marginTop: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', marginTop: '1rem' }}>
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
-            <button key={num} className="btn btn-outline" style={{ height: '60px', fontSize: '1.5rem', fontWeight: 'bold' }} onClick={() => handleKeyPress(num.toString())}>
+            <button key={num} className="btn btn-outline" style={{ height: '45px', fontSize: '1.1rem', fontWeight: 'bold' }} onClick={() => handleKeyPress(num.toString())}>
               {num}
             </button>
           ))}
-          <button className="btn btn-outline text-danger" style={{ height: '60px', fontWeight: 'bold' }} onClick={handleClear}>
+          <button className="btn btn-outline text-danger" style={{ height: '45px', fontSize: '0.9rem', fontWeight: 'bold' }} onClick={handleClear}>
             Borrar
           </button>
-          <button className="btn btn-outline" style={{ height: '60px', fontSize: '1.5rem', fontWeight: 'bold' }} onClick={() => handleKeyPress('0')}>
+          <button className="btn btn-outline" style={{ height: '45px', fontSize: '1.1rem', fontWeight: 'bold' }} onClick={() => handleKeyPress('0')}>
             0
           </button>
-          <button className="btn btn-primary" style={{ height: '60px', fontWeight: 'bold' }} onClick={handleSubmit}>
+          <button className="btn btn-primary" style={{ height: '45px', fontSize: '1rem', fontWeight: 'bold' }} onClick={handleSubmit}>
             OK
           </button>
         </div>

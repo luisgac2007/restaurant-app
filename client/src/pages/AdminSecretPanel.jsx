@@ -1,24 +1,56 @@
 import React, { useState } from 'react';
 import { useSocket } from '../hooks/useSocket';
 import { Link } from 'react-router-dom';
-import { Shield, Home, Volume2, Vibrate, TrendingUp, Clock, AlertCircle } from 'lucide-react';
+import { Shield, Home, Volume2, Vibrate, TrendingUp, Clock, AlertCircle, Package } from 'lucide-react';
+import InventoryManager from '../components/InventoryManager';
 
 export default function AdminSecretPanel() {
-  const { socket, orders, tableCalls, paidReceipts, waiters, config, menu, tables } = useSocket();
+  const { socket, orders, tableCalls, paidReceipts, waiters, config, menu, tables, inventory } = useSocket();
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [newPin, setNewPin] = useState(config?.adminPin || '1234');
+  const [newAdminPin, setNewAdminPin] = useState(config?.adminPin || '1234');
+  const [newKitchenPin, setNewKitchenPin] = useState(config?.kitchenPin || '1111');
+  const [newCashierPin, setNewCashierPin] = useState(config?.cashierPin || '2222');
   
   if (!config) return <div className="p-8">Cargando...</div>;
+
+  const lowStockCount = inventory?.filter(i => i.stock < 10)?.length || 0;
 
   const todayOrders = orders.filter(o => {
     const d = new Date(o.createdAt);
     const now = new Date();
-    return d.getDate() === now.getDate() && d.getMonth() === now.getMonth();
+    return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   });
 
   const totalVentas = paidReceipts.reduce((acc, r) => acc + r.total, 0);
   const activeOrdersCount = orders.filter(o => o.status !== 'closed' && o.status !== 'review').length;
   const delayedOrders = orders.filter(o => o.status === 'prep' && (Date.now() - o.createdAt > 15 * 60 * 1000)).length;
+
+  // Platos más vendidos
+  const dishSales = {};
+  orders.forEach(o => {
+    if (o.status !== 'review') { // Accepted orders
+      o.items.forEach(i => {
+        dishSales[i.product.name] = (dishSales[i.product.name] || 0) + i.quantity;
+      });
+    }
+  });
+  const topDishes = Object.entries(dishSales)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  // Ventas comparativas por día
+  const dailySales = {};
+  paidReceipts.forEach(r => {
+    const d = new Date(r.timestamp);
+    const dateKey = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+    dailySales[dateKey] = (dailySales[dateKey] || 0) + r.total;
+  });
+  const dailyDates = Object.entries(dailySales).sort((a, b) => {
+    // Sort logic to order by date strictly (assuming DD/MM/YYYY)
+    const [da, ma, ya] = a[0].split('/');
+    const [db, mb, yb] = b[0].split('/');
+    return new Date(ya, ma - 1, da) - new Date(yb, mb - 1, db);
+  });
 
   const handleAssignWaiter = (tableId, waiterId) => {
     const newAssignments = { ...config.tableAssignments, [tableId]: waiterId };
@@ -26,11 +58,11 @@ export default function AdminSecretPanel() {
   };
 
   const handleUpdatePin = () => {
-    if (newPin.length === 4) {
-      socket.emit('update_config', { adminPin: newPin });
-      alert('PIN actualizado con éxito');
+    if (newAdminPin.length === 4 && newKitchenPin.length === 4 && newCashierPin.length === 4) {
+      socket.emit('update_config', { adminPin: newAdminPin, kitchenPin: newKitchenPin, cashierPin: newCashierPin });
+      alert('PINs actualizados con éxito');
     } else {
-      alert('El PIN debe tener 4 dígitos');
+      alert('Todos los PINs deben tener 4 dígitos');
     }
   };
 
@@ -53,10 +85,14 @@ export default function AdminSecretPanel() {
         </div>
       </header>
 
-      <div className="flex gap-2 overflow-x-auto mb-6 p-2">
-        <button className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('dashboard')}>Métricas</button>
-        <button className={`btn ${activeTab === 'tables' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('tables')}>Asignar Mesas</button>
-        <button className={`btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('settings')}>Configuración</button>
+      <div className="flex gap-2 mb-6 p-2" style={{ flexWrap: 'wrap' }}>
+        <button className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-outline'}`} style={{ flex: '1 1 auto' }} onClick={() => setActiveTab('dashboard')}>Métricas</button>
+        <button className={`btn ${activeTab === 'tables' ? 'btn-primary' : 'btn-outline'}`} style={{ flex: '1 1 auto' }} onClick={() => setActiveTab('tables')}>Asignar Mesas</button>
+        <button className={`btn ${activeTab === 'inventory' ? 'btn-primary' : 'btn-outline'}`} style={{ position: 'relative', flex: '1 1 auto' }} onClick={() => setActiveTab('inventory')}>
+          Inventario
+          {lowStockCount > 0 && <span style={{ position: 'absolute', top: -5, right: -5, background: 'var(--danger)', color: 'white', fontSize: '0.7rem', padding: '2px 6px', borderRadius: '10px' }}>{lowStockCount}</span>}
+        </button>
+        <button className={`btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-outline'}`} style={{ flex: '1 1 auto' }} onClick={() => setActiveTab('settings')}>Configuración</button>
       </div>
 
       {activeTab === 'dashboard' && (
@@ -91,6 +127,35 @@ export default function AdminSecretPanel() {
                </div>
              ))}
              {paidReceipts.length === 0 && <span className="text-secondary text-sm">No hay pagos registrados aún.</span>}
+          </div>
+
+          <h3 className="mt-6 mb-2">Platos Más Vendidos (Top 5)</h3>
+          <div className="card p-4">
+             {topDishes.length > 0 ? topDishes.map(([dish, qty], idx) => (
+               <div key={dish} className="flex justify-between items-center mb-2 pb-2" style={{ borderBottom: '1px solid #eee' }}>
+                 <span><span className="text-secondary mr-2">#{idx + 1}</span> {dish}</span>
+                 <span className="font-bold text-primary">{qty} uds</span>
+               </div>
+             )) : <span className="text-secondary text-sm">No hay comandas registradas.</span>}
+          </div>
+
+          <h3 className="mt-6 mb-2">Comparativa de Ventas por Día</h3>
+          <div className="card p-4">
+             {dailyDates.length > 0 ? dailyDates.map(([dateKey, total]) => {
+               const maxDaily = Math.max(...dailyDates.map(d => d[1]));
+               const pct = Math.max(10, Math.round((total / maxDaily) * 100));
+               return (
+                 <div key={dateKey} className="mb-4">
+                   <div className="flex justify-between text-sm mb-1">
+                     <span>{dateKey}</span>
+                     <span className="font-bold text-success">${total}</span>
+                   </div>
+                   <div style={{ width: '100%', height: '12px', background: '#eee', borderRadius: '6px', overflow: 'hidden' }}>
+                     <div style={{ width: `${pct}%`, height: '100%', background: 'var(--success)' }}></div>
+                   </div>
+                 </div>
+               )
+             }) : <span className="text-secondary text-sm">No hay ventas registradas.</span>}
           </div>
         </div>
       )}
@@ -127,22 +192,52 @@ export default function AdminSecretPanel() {
         </div>
       )}
 
+      {activeTab === 'inventory' && (
+        <InventoryManager />
+      )}
+
       {activeTab === 'settings' && (
         <div className="flex-col gap-6">
           <div className="card">
             <h3 className="mb-4 text-primary">Control de Acceso</h3>
-            <div className="flex-col gap-2">
-               <label className="text-sm font-bold text-secondary">PIN (Caja, Cocina y Admin)</label>
-               <div className="flex gap-2">
-                 <input 
-                   type="text" 
-                   value={newPin} 
-                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} 
-                   className="p-2 border rounded"
-                   style={{ fontSize: '1.2rem', letterSpacing: '0.2em', width: '100px', textAlign: 'center' }}
-                 />
-                 <button className="btn btn-primary w-fit px-4" onClick={handleUpdatePin}>Guardar Cambios</button>
+            <div className="flex-col gap-4">
+               <div>
+                 <label className="text-sm font-bold text-secondary">PIN Admin</label>
+                 <div className="flex gap-2">
+                   <input 
+                     type="text" 
+                     value={newAdminPin} 
+                     onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))} 
+                     className="p-2 border rounded"
+                     style={{ fontSize: '1.2rem', letterSpacing: '0.2em', width: '100px', textAlign: 'center' }}
+                   />
+                 </div>
                </div>
+               <div>
+                 <label className="text-sm font-bold text-secondary">PIN Cocina</label>
+                 <div className="flex gap-2">
+                   <input 
+                     type="text" 
+                     value={newKitchenPin} 
+                     onChange={(e) => setNewKitchenPin(e.target.value.replace(/\D/g, '').slice(0, 4))} 
+                     className="p-2 border rounded"
+                     style={{ fontSize: '1.2rem', letterSpacing: '0.2em', width: '100px', textAlign: 'center' }}
+                   />
+                 </div>
+               </div>
+               <div>
+                 <label className="text-sm font-bold text-secondary">PIN Caja</label>
+                 <div className="flex gap-2">
+                   <input 
+                     type="text" 
+                     value={newCashierPin} 
+                     onChange={(e) => setNewCashierPin(e.target.value.replace(/\D/g, '').slice(0, 4))} 
+                     className="p-2 border rounded"
+                     style={{ fontSize: '1.2rem', letterSpacing: '0.2em', width: '100px', textAlign: 'center' }}
+                   />
+                 </div>
+               </div>
+               <button className="btn btn-primary w-fit px-4 mt-2" onClick={handleUpdatePin}>Guardar Pines</button>
             </div>
           </div>
 

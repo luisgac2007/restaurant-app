@@ -5,7 +5,7 @@ import { ShoppingCart, Home, BellRing, ReceiptText, Clock, Check, X, AlertCircle
 
 export default function CustomerMenu() {
   const { tableId } = useParams();
-  const { socket, menu, orders, tableCalls = [] } = useSocket();
+  const { socket, menu, orders, tableCalls = [], config } = useSocket();
   const [cart, setCart] = useState([]);
   const [showCheckout, setShowCheckout] = useState(false);
   const [sessionFinished, setSessionFinished] = useState(false);

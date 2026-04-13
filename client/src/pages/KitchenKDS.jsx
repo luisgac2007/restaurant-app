@@ -5,7 +5,7 @@ import { Flame, Home, Play } from 'lucide-react';
 
 export default function KitchenKDS() {
   const { socket, orders, config = { soundEnabled: true, vibrationEnabled: true } } = useSocket();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [sessionActive, setSessionActive] = useState(false);
   const audioCtxRef = useRef(null);
   const prevOrdersCount = useRef(0);

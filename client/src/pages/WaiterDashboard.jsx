@@ -24,6 +24,7 @@ export default function WaiterDashboard() {
   useEffect(() => {
     // Load state from local storage for offline support
     const saved = localStorage.getItem('waiterOfflineOrders');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved) setOfflineOrders(JSON.parse(saved));
 
     const handleOnline = () => setIsOffline(false);
@@ -43,6 +44,7 @@ export default function WaiterDashboard() {
        offlineOrders.forEach(orderPayload => {
          socket.emit('waiter_add_order', orderPayload);
        });
+       // eslint-disable-next-line react-hooks/set-state-in-effect
        setOfflineOrders([]);
        localStorage.removeItem('waiterOfflineOrders');
        alert(`Se han sincronizado ${offlineOrders.length} pedidos pendientes de cuando estabas sin conexión.`);
@@ -84,12 +86,12 @@ export default function WaiterDashboard() {
   };
 
   useEffect(() => {
-    if (sessionActive && waiterId && (requests.length > 0 || billCalls.length > 0 || waiterCalls.length > 0)) {
+    if (sessionActive && waiterId && (requests.length > 0 || billCalls.length > 0 || waiterCalls.length > 0 || readyOrders.length > 0)) {
       playBeep();
       triggerVibration();
     }
     // eslint-disable-next-line
-  }, [requests.length, billCalls.length, waiterCalls.length, sessionActive, waiterId]);
+  }, [requests.length, billCalls.length, waiterCalls.length, readyOrders.length, sessionActive, waiterId]);
 
   useEffect(() => {
     if (!socket) return;
