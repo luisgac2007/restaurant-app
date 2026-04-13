@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom';
 import { ChefHat, ClipboardList, WalletCards, Store } from 'lucide-react';
 
 export default function LandingPage() {
-  // Forzamos la IP de la red local para los QR en lugar del origen de la ventana
-  const origin = "http://192.168.1.25:5173";
+  // En producción (Vercel) usará el dominio real, en dev la IP o localhost
+  const origin = window.location.origin;
   const tables = Array.from({ length: 10 }, (_, i) => i + 1);
 
   return (

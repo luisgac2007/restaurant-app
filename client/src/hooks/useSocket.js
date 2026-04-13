@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
-// Automáticamente usa la IP del servidor en la red local
-const SOCKET_SERVER_URL = `http://${window.location.hostname}:3001`; 
+// Permite definir la URL del backend remoto vía Vercel (.env), o usa local por defecto
+const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_URL || `http://${window.location.hostname}:3001`; 
 
 export const useSocket = () => {
   const [socket, setSocket] = useState(null);
